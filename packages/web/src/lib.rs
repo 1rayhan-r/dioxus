@@ -146,13 +146,28 @@ pub async fn run(mut virtual_dom: VirtualDom, web_config: Config) -> ! {
                 virtual_dom.rebuild_in_place();
             });
 
-            let rx = websys_dom.rehydrate(&mut virtual_dom).unwrap();
-            hydration_receiver = Some(rx);
+            match websys_dom.rehydrate(&mut virtual_dom) {
+                Ok(rx) => {
+                    hydration_receiver = Some(rx);
 
-            #[cfg(feature = "mounted")]
-            {
-                // Flush any mounted events that were queued up while hydrating
-                websys_dom.flush_queued_mounted_events();
+                    #[cfg(feature = "mounted")]
+                    {
+                        // Flush any mounted events that were queued up while hydrating
+                        websys_dom.flush_queued_mounted_events();
+                    }
+                }
+                Err(err) => {
+                    tracing::error!(
+                        "Hydration failed ({err:?}); falling back to client-side render"
+                    );
+                    websys_dom.root.set_text_content(Some(""));
+                    #[cfg(feature = "mounted")]
+                    {
+                        websys_dom.queued_mounted_events.clear();
+                    }
+                    virtual_dom.rebuild(&mut websys_dom);
+                    websys_dom.flush_edits();
+                }
             }
         }
         #[cfg(not(feature = "hydrate"))]

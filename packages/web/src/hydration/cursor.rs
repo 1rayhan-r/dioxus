@@ -171,6 +171,19 @@ impl HydrationCursor {
         }
     }
 
+    /// Verify that the current DOM text node has the exact UTF-16 length
+    /// expected by the VDOM text run before splitting or binding it.
+    pub(super) fn check_text_length(&self, expected_len: u32) -> Result<(), RehydrationError> {
+        let node = self.cursor.as_ref().ok_or(HydrationMismatch)?;
+        if node.node_type() != Node::TEXT_NODE {
+            return Err(HydrationMismatch);
+        }
+        if node.unchecked_ref::<Text>().length() != expected_len {
+            return Err(HydrationMismatch);
+        }
+        Ok(())
+    }
+
     /// Bind a text contribution and optionally split the browser-merged text node.
     pub(super) fn text_contrib(
         &mut self,

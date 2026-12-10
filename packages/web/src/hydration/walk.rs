@@ -303,8 +303,14 @@ fn emit_text_run(
     cursor: &mut HydrationCursor,
 ) -> Result<u32, RehydrationError> {
     let last_nonempty = run.iter().rposition(|contribution| contribution.len > 0);
+    let total_len: u32 = run.iter().map(|contribution| contribution.len).sum();
+    let mut checked_len = false;
 
     for (i, contribution) in run.iter().enumerate() {
+        if contribution.len > 0 && !checked_len {
+            cursor.check_text_length(total_len)?;
+            checked_len = true;
+        }
         emit_text_leaf(cursor, *contribution, i, last_nonempty)?;
     }
 
