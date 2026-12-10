@@ -70,14 +70,24 @@ export function setAttributeInner(
 
       for (let i = 0; i < node.style.length; i++) {
         const prop = node.style[i];
-        existingStyles[prop] = node.style.getPropertyValue(prop);
+        const existingValue = node.style.getPropertyValue(prop);
+        if (existingValue) {
+          existingStyles[prop] = existingValue;
+        }
       }
       // Override all styles
       node.setAttribute(field, value);
+      // Track properties declared by the new style attribute. Per css-variables-1 §3.2,
+      // longhands of a shorthand containing `var()` are present in `node.style` but
+      // serialize as `""`, so checking `getPropertyValue(prop)` alone would overwrite them.
+      const newStyles = new Set<string>();
+      for (let i = 0; i < node.style.length; i++) {
+        newStyles.add(node.style[i]);
+      }
       // Restore the old styles
       for (const prop in existingStyles) {
         // If it wasn't overridden, restore it
-        if (!node.style.getPropertyValue(prop)) {
+        if (!newStyles.has(prop)) {
           node.style.setProperty(prop, existingStyles[prop]);
         }
       }
